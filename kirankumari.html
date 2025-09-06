@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>URL Shortener — Demo UI</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>URL Shortener</h1>
+      <p class="lead">Create short links & view stats (demo UI)</p>
+    </header>
+
+    <section class="card">
+      <h2>Create Short URL</h2>
+      <form id="createForm" class="form">
+        <label>
+          Long URL <span class="muted">(required)</span>
+          <input type="url" id="urlInput" placeholder="https://example.com/very/long/path" required />
+        </label>
+
+        <label>
+          Validity (minutes)
+          <input type="number" id="validityInput" placeholder="30" min="1" />
+        </label>
+
+        <label>
+          Custom Shortcode (optional)
+          <input type="text" id="shortcodeInput" placeholder="abcd1" maxlength="50" />
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="btn primary">Create Short URL</button>
+        </div>
+      </form>
+
+      <div id="createResult" class="result hidden" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h2>Get Short URL Statistics</h2>
+      <form id="statsForm" class="form">
+        <label>
+          Shortcode
+          <input type="text" id="statsShortcode" placeholder="abcd1" required />
+        </label>
+        <div class="actions">
+          <button type="submit" class="btn">Fetch Stats</button>
+        </div>
+      </form>
+
+      <pre id="statsResult" class="result hidden" aria-live="polite"></pre>
+    </section>
+
+    <footer class="foot">
+      <small>Change the API base URL inside the script (<code>API_BASE</code>) if needed.</small>
+    </footer>
+  </main>
+
+  <script>
+    // ====== CONFIGURE THIS ======
+    const API_BASE = 'http://localhost:3000'; // <-- change to your backend
+    // ===========================
+
+    const createForm = document.getElementById('createForm');
+    const urlInput = document.getElementById('urlInput');
+    const validityInput = document.getElementById('validityInput');
+    const shortcodeInput = document.getElementById('shortcodeInput');
+    const createResult = document.getElementById('createResult');
+
+    const statsForm = document.getElementById('statsForm');
+    const statsShortcode = document.getElementById('statsShortcode');
+    const statsResult = document.getElementById('statsResult');
+
+    function showResult(element, content, isError=false) {
+      element.classList.remove('hidden');
+      element.innerHTML = '';
+      if (typeof content === 'string') {
+        element.textContent = content;
+      } else {
+        element.appendChild(document.createElement('pre')).textContent = JSON.stringify(content, null, 2);
+      }
+      element.classList.toggle('error', isError);
+    }
+
+    createForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      createResult.classList.add('hidden');
+
+      const payload = { url: urlInput.value.trim() };
+      if (validityInput.value) payload.validity = Number(validityInput.value);
+      if (shortcodeInput.value) payload.shortcode = shortcodeInput.value.trim();
+
+      try {
+        const res = await fetch(`${API_BASE}/shorturls`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          showResult(createResult, { status: res.status, ...data }, true);
+        } else {
+          showResult(createResult, data, false);
+        }
+      } catch (err) {
+        showResult(createResult, { error: 'Network error', details: err.message }, true);
+      }
+    });
+
+    statsForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statsResult.classList.add('hidden');
+      const code = statsShortcode.value.trim();
+      if (!code) return showResult(statsResult, 'Please enter shortcode', true);
+
+      try {
+        const res = await fetch(`${API_BASE}/shorturls/${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if (!res.ok) showResult(statsResult, { status: res.status, ...data }, true);
+        else showResult(statsResult, data, false);
+      } catch (err) {
+        showResult(statsResult, { error: 'Network error', details: err.message }, true);
+      }
+    });
+  </script>
+</body>
+</html>
